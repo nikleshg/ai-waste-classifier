@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sortline — waste classifier with Grad-CAM</title>
+  <meta name="description" content="A ResNet50 waste classifier that runs entirely in your browser and shows where it looked.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%231f5c42'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Sortline</h1>
+    <p>Drop in a photo of a piece of waste. A fine-tuned ResNet50 sorts it into one of six materials and shows the part of the picture it relied on. The photo never leaves your device.</p>
+  </header>
+
+  <main>
+    <section class="stage" aria-label="Photo">
+      <div class="viewer" id="viewer">
+        <canvas id="photo" width="512" height="384" role="img" aria-label="Selected photo with heatmap"></canvas>
+        <p class="empty" id="empty">Drop a photo here, or pick one below</p>
+      </div>
+      <div class="controls">
+        <label class="button primary">Choose photo<input type="file" id="file" accept="image/*"></label>
+        <label class="button">Use camera<input type="file" id="camera" accept="image/*" capture="environment"></label>
+        <label class="slider">Heatmap <input type="range" id="heat" min="0" max="80" value="55"></label>
+      </div>
+      <ul class="examples" id="examples" aria-label="Example photos from the held-out test set"></ul>
+    </section>
+
+    <section class="result" aria-live="polite">
+      <p class="status" id="status">Loading the model…</p>
+      <h2 id="verdict" hidden></h2>
+      <p id="note" class="note" hidden></p>
+      <ol class="bars" id="bars"></ol>
+      <p class="hint" id="hint" hidden>Select a material to see its heatmap.</p>
+    </section>
+  </main>
+
+  <section class="facts">
+    <h2>What has been measured</h2>
+    <dl id="facts"></dl>
+    <p>The model learned from TrashNet: single objects on a plain light background. It does much worse on cluttered or dirty items, as the second figure shows, and it has no way to say "none of these". Don't use it to make real sorting decisions.</p>
+    <p><a href="https://github.com/nikleshg/ai-waste-classifier">Code and method on GitHub</a> · Example photos from <a href="https://github.com/garythung/trashnet">TrashNet</a> (MIT)</p>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/ort.wasm.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+[project]
+name = "wastenet"
+version = "1.0.0"
+description = "Waste image classifier: ResNet50 transfer learning, Grad-CAM, and an in-browser demo"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.6", "torchvision>=0.21", "pillow>=10", "numpy>=1.26", "scikit-learn>=1.4"]
+
+[project.optional-dependencies]
+export = ["onnx>=1.16", "onnxruntime>=1.18", "matplotlib>=3.8"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

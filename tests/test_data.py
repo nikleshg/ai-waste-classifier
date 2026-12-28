@@ -46,3 +46,9 @@ def test_near_duplicates_are_chained_into_one_group():
 def test_list_images_reports_a_missing_folder(tmp_path):
     with pytest.raises(FileNotFoundError):
         data.list_images(tmp_path)
+
+
+def test_shot_blocks_keep_neighbouring_photos_together():
+    items = [(f"Glass/Glass_{n}.jpg", 1) for n in (1, 2, 20, 21, 90)]
+    groups = data.group_by_shot_block(items, [0, 1, 2, 3, 0], block=20)
+    assert groups[0] == groups[1] == groups[2] == groups[4] != groups[3]

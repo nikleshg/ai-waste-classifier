@@ -1,6 +1,7 @@
 """Train on TrashNet with a head-only warmup followed by full fine-tuning.
 
 python -m wastenet.train --split grouped --seed 0
+python -m wastenet.train --split grouped --seed 0 --realwaste    # add RealWaste to training
 """
 
 from __future__ import annotations
@@ -13,13 +14,17 @@ from pathlib import Path
 import numpy as np
 import torch
 from torch import nn
-from torch.utils.data import DataLoader
+from torch.utils.data import ConcatDataset, DataLoader
 from torchvision.models import ResNet50_Weights, resnet50
 
 from . import data, metrics
 from .model import build_model, pick_device
 
 DUPLICATE_THRESHOLD = 0.93
+REALWASTE = Path("data/realwaste/realwaste-main/RealWaste")
+REALWASTE_SPLIT = Path("splits/realwaste.json")
+REALWASTE_BLOCK = 20
+REALWASTE_THRESHOLD = 0.92
 
 
 def embed(root: Path, items, device: str) -> torch.Tensor:
@@ -43,9 +48,25 @@ def predict(model, loader, device) -> tuple[np.ndarray, np.ndarray]:
     return torch.cat(labels).numpy(), torch.cat(probs).numpy()
 
 
+def realwaste_split(root: Path, device: str) -> dict[str, list[tuple[str, int]]]:
+    """The one fixed 60/10/30 RealWaste split. Read from splits/ once it exists."""
+    items = data.list_images(root, data.REALWASTE_MAP)
+    if not REALWASTE_SPLIT.exists():
+        similar = data.group_near_duplicates(embed(root, items, device), REALWASTE_THRESHOLD)
+        groups = data.group_by_shot_block(items, similar, REALWASTE_BLOCK)
+        labels = [label for _, label in items]
+        split = data.make_split(labels, 0, groups, test_folds=6, val_folds=2)
+        data.save_split(REALWASTE_SPLIT, items, split)
+    label_of = dict(items)
+    saved = json.loads(REALWASTE_SPLIT.read_text())
+    return {part: [(path, label_of[path]) for path in paths] for part, paths in saved.items()}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--data", type=Path, default=Path("data/trashnet/images"))
+    ap.add_argument("--realwaste", action="store_true", help="also train on part of RealWaste")
+    ap.add_argument("--realwaste-data", type=Path, default=REALWASTE)
     ap.add_argument("--split", choices=["grouped", "random"], default="grouped")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--warmup-epochs", type=int, default=3)
@@ -59,6 +80,8 @@ def main() -> None:
     np.random.seed(args.seed)
     device = pick_device()
     name = f"{args.split}-seed{args.seed}" + ("-headonly" if args.epochs == 0 else "")
+    if args.realwaste:
+        name = f"mixed-{name}"
     out = args.out / name
     out.mkdir(parents=True, exist_ok=True)
 
@@ -70,18 +93,31 @@ def main() -> None:
     split = data.make_split(labels, args.seed, groups)
     data.save_split(Path("splits") / f"{args.split}-seed{args.seed}.json", items, split)
 
-    def loader(part: str, transform, shuffle: bool = False) -> DataLoader:
-        subset = data.ImageList(args.data, [items[i] for i in split[part]], transform)
+    real = realwaste_split(args.realwaste_data, device) if args.realwaste else None
+
+    def make_loader(dataset, shuffle: bool = False) -> DataLoader:
         return DataLoader(
-            subset,
+            dataset,
             batch_size=args.batch_size,
             shuffle=shuffle,
             num_workers=args.workers,
             persistent_workers=args.workers > 0,
         )
 
-    train = loader("train", data.train_transform(), shuffle=True)
-    val, test = loader("val", data.eval_transform()), loader("test", data.eval_transform())
+    def subset(part: str, transform) -> data.ImageList:
+        return data.ImageList(args.data, [items[i] for i in split[part]], transform)
+
+    def with_realwaste(part: str, transform):
+        dataset = subset(part, transform)
+        if real is None:
+            return dataset
+        extra = data.ImageList(args.realwaste_data, real[part], transform)
+        return ConcatDataset([dataset, extra])
+
+    train_set = with_realwaste("train", data.train_transform())
+    train = make_loader(train_set, shuffle=True)
+    val = make_loader(with_realwaste("val", data.eval_transform()))
+    test = make_loader(subset("test", data.eval_transform()))
 
     model = build_model().to(device)
     criterion = nn.CrossEntropyLoss(label_smoothing=0.1)
@@ -120,7 +156,7 @@ def main() -> None:
         y_val, p_val = predict(model, val, device)
         acc = float((p_val.argmax(1) == y_val).mean())
         history.append(
-            {"epoch": epoch + 1, "train_loss": total / len(split["train"]), "val_acc": acc}
+            {"epoch": epoch + 1, "train_loss": total / len(train_set), "val_acc": acc}
         )
         print(
             f"[{name}] epoch {epoch + 1}: loss {history[-1]['train_loss']:.3f} val {acc:.4f}",
@@ -138,6 +174,7 @@ def main() -> None:
         "split": args.split,
         "seed": args.seed,
         "sizes": {k: len(v) for k, v in split.items()},
+        "realwaste_sizes": {k: len(v) for k, v in real.items()} if real else None,
         "best_epoch": best[1],
         "val_accuracy": best[0],
         "minutes": round((time.time() - started) / 60, 1),
@@ -145,6 +182,9 @@ def main() -> None:
         "test": metrics.summarize(y_test, p_test),
         "history": history,
     }
+    if real:
+        extra = data.ImageList(args.realwaste_data, real["test"], data.eval_transform())
+        report["realwaste_test"] = metrics.summarize(*predict(model, make_loader(extra), device))
     if groups is not None:
         report["near_duplicate_groups"] = {
             "threshold": DUPLICATE_THRESHOLD,

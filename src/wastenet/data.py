@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -54,10 +55,41 @@ def group_near_duplicates(embeddings: torch.Tensor, threshold: float) -> list[in
     return [find(i) for i in range(len(normed))]
 
 
+def group_by_shot_block(
+    items: list[tuple[str, int]], groups: list[int], block: int
+) -> list[int]:
+    """Merge `groups` with runs of `block` consecutively numbered photos of the same class.
+
+    RealWaste numbers its photos in capture order and often shoots one object several times in
+    a row, turned between shots. Image similarity alone misses many of those pairs.
+    """
+    parent = list(range(len(items)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    first: dict = {}
+    for i, (path, label) in enumerate(items):
+        number = int(re.search(r"_(\d+)\.\w+$", path).group(1))
+        for key in (("similar", groups[i]), ("block", label, (number - 1) // block)):
+            parent[find(i)] = find(first.setdefault(key, i))
+    return [find(i) for i in range(len(items))]
+
+
 def make_split(
-    labels: list[int], seed: int, groups: list[int] | None = None
+    labels: list[int],
+    seed: int,
+    groups: list[int] | None = None,
+    test_folds: int = 3,
+    val_folds: int = 3,
 ) -> dict[str, list[int]]:
-    """Stratified 70/15/15 split. With `groups`, a group never spans two splits."""
+    """Stratified 70/15/15 split. With `groups`, a group never spans two splits.
+
+    `test_folds` and `val_folds` are twentieths of the data and apply to grouped splits only.
+    """
     index = np.arange(len(labels))
     y = np.asarray(labels)
     if groups is None:
@@ -66,8 +98,9 @@ def make_split(
     else:
         folds = StratifiedGroupKFold(n_splits=20, shuffle=True, random_state=seed)
         parts = [part for _, part in folds.split(index, y, groups)]
-        test, val = np.concatenate(parts[:3]), np.concatenate(parts[3:6])
-        train = np.concatenate(parts[6:])
+        test = np.concatenate(parts[:test_folds])
+        val = np.concatenate(parts[test_folds : test_folds + val_folds])
+        train = np.concatenate(parts[test_folds + val_folds :])
     parts = {"train": train, "val": val, "test": test}
     return {name: sorted(int(i) for i in part) for name, part in parts.items()}
 

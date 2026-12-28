@@ -48,7 +48,7 @@ def test_web_metadata_matches_the_report():
         pytest.skip("run scripts/make_report.py first")
     meta = json.loads(meta_path.read_text())
     report = json.loads((ROOT / "reports" / "metrics.json").read_text())["shipped"]
-    assert meta["metrics"]["testAccuracy"] == report["browser_int8_trashnet_test"]["accuracy"]
-    assert meta["metrics"]["realAccuracy"] == report["browser_int8_realwaste"]["accuracy"]
+    assert meta["metrics"]["testAccuracy"] == report["browser_trashnet_test"]["accuracy"]
+    assert meta["metrics"]["realAccuracy"] == report["browser_realwaste"]["accuracy"]
     for example in meta["examples"]:
         assert (ROOT / "web" / "examples" / example["file"]).exists()

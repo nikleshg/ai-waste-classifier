@@ -1,0 +1,68 @@
+{
+  "classes": [
+    "cardboard",
+    "glass",
+    "metal",
+    "paper",
+    "plastic",
+    "trash"
+  ],
+  "unsureBelow": 0.7,
+  "examples": [
+    {
+      "file": "cardboard-1.jpg",
+      "label": "cardboard"
+    },
+    {
+      "file": "cardboard-2.jpg",
+      "label": "cardboard"
+    },
+    {
+      "file": "glass-1.jpg",
+      "label": "glass"
+    },
+    {
+      "file": "glass-2.jpg",
+      "label": "glass"
+    },
+    {
+      "file": "metal-1.jpg",
+      "label": "metal"
+    },
+    {
+      "file": "metal-2.jpg",
+      "label": "metal"
+    },
+    {
+      "file": "paper-1.jpg",
+      "label": "paper"
+    },
+    {
+      "file": "paper-2.jpg",
+      "label": "paper"
+    },
+    {
+      "file": "plastic-1.jpg",
+      "label": "plastic"
+    },
+    {
+      "file": "plastic-2.jpg",
+      "label": "plastic"
+    },
+    {
+      "file": "trash-1.jpg",
+      "label": "trash"
+    },
+    {
+      "file": "trash-2.jpg",
+      "label": "trash"
+    }
+  ],
+  "metrics": {
+    "testAccuracy": 0.9472295514511874,
+    "testN": 379,
+    "realAccuracy": 0.4086980763869529,
+    "realN": 3587,
+    "modelMb": 23.8
+  }
+}

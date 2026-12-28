@@ -40,32 +40,43 @@ def export_onnx(model: nn.Module, path: Path) -> None:
     )
 
 
-def quantize(source: Path, target: Path, calibration: list[np.ndarray]) -> None:
-    """Static int8 quantization, calibrated on training images only."""
-    from onnxruntime.quantization import (
-        CalibrationDataReader,
-        QuantFormat,
-        QuantType,
-        quantize_static,
-    )
-    from onnxruntime.quantization.shape_inference import quant_pre_process
+def compress_weights(source: Path, target: Path) -> None:
+    """Store conv and linear weights as per-channel int8; arithmetic stays in float.
 
-    class Reader(CalibrationDataReader):
-        def __init__(self):
-            self.feed = iter({"image": x} for x in calibration)
+    About a quarter of the download. Full static int8 (quantized activations too) was tried
+    first and dropped test accuracy by more than 20 points on this model.
+    """
+    import onnx
+    from onnx import helper, numpy_helper
 
-        def get_next(self):
-            return next(self.feed, None)
-
-    prepared = target.with_suffix(".prep.onnx")
-    quant_pre_process(str(source), str(prepared))
-    quantize_static(
-        str(prepared),
-        str(target),
-        Reader(),
-        quant_format=QuantFormat.QDQ,
-        activation_type=QuantType.QUInt8,
-        weight_type=QuantType.QInt8,
-        per_channel=True,
-    )
-    prepared.unlink()
+    model = onnx.load(str(source))
+    graph = model.graph
+    weights = {init.name: init for init in graph.initializer if len(init.dims) >= 2}
+    decoders = []
+    for name, init in weights.items():
+        array = numpy_helper.to_array(init)
+        axes = tuple(range(1, array.ndim))
+        scale = np.maximum(np.abs(array).max(axis=axes), 1e-12) / 127
+        quantized = np.round(array / scale.reshape((-1,) + (1,) * len(axes))).astype(np.int8)
+        zero = np.zeros(len(scale), dtype=np.int8)
+        graph.initializer.remove(init)
+        graph.initializer.extend(
+            [
+                numpy_helper.from_array(quantized, f"{name}_q"),
+                numpy_helper.from_array(scale.astype(np.float32), f"{name}_scale"),
+                numpy_helper.from_array(zero, f"{name}_zero"),
+            ]
+        )
+        decoders.append(
+            helper.make_node(
+                "DequantizeLinear",
+                [f"{name}_q", f"{name}_scale", f"{name}_zero"],
+                [name],
+                axis=0,
+            )
+        )
+    nodes = decoders + list(graph.node)
+    del graph.node[:]
+    graph.node.extend(nodes)
+    onnx.checker.check_model(model)
+    onnx.save(model, str(target))

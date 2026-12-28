@@ -3,7 +3,7 @@ import pytest
 import torch
 
 from wastenet import CLASSES
-from wastenet.export import WithHeatmaps, export_onnx
+from wastenet.export import WithHeatmaps, compress_weights, export_onnx
 from wastenet.gradcam import grad_cam
 from wastenet.model import build_model, load_checkpoint
 
@@ -48,3 +48,18 @@ def test_onnx_matches_pytorch(model, image, tmp_path):
         expected_logits, expected_cams = WithHeatmaps(model)(image)
     np.testing.assert_allclose(logits, expected_logits.numpy(), rtol=1e-3, atol=1e-3)
     np.testing.assert_allclose(cams, expected_cams.numpy(), rtol=1e-3, atol=1e-3)
+
+
+def test_compressed_weights_stay_close_and_small(model, image, tmp_path):
+    ort = pytest.importorskip("onnxruntime")
+    pytest.importorskip("onnx")
+    export_onnx(model, tmp_path / "full.onnx")
+    compress_weights(tmp_path / "full.onnx", tmp_path / "small.onnx")
+    assert (tmp_path / "small.onnx").stat().st_size < 0.3 * (tmp_path / "full.onnx").stat().st_size
+
+    def logits(name):
+        session = ort.InferenceSession(str(tmp_path / name), providers=["CPUExecutionProvider"])
+        return session.run(["logits"], {"image": image.numpy()})[0]
+
+    full = logits("full.onnx")
+    np.testing.assert_allclose(logits("small.onnx"), full, atol=0.02 * np.abs(full).max())

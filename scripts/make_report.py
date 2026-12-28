@@ -85,13 +85,11 @@ def main() -> None:
 
     cpu_model = load_checkpoint(Path("runs") / SHIPPED / "model.pth")
     full = Path("runs") / SHIPPED / "model.onnx"
-    small = web / "model" / "waste-int8.onnx"
+    small = web / "model" / "waste.onnx"
     small.parent.mkdir(parents=True, exist_ok=True)
     export.export_onnx(cpu_model, full)
+    export.compress_weights(full, small)
     rng = np.random.default_rng(0)
-    calib_paths = rng.choice(split["train"], 200, replace=False)
-    calib = data.ImageList(TRASHNET, [items[index[p]] for p in calib_paths], data.eval_transform())
-    export.quantize(full, small, [x[None].numpy() for x, _ in calib])
     q_test = metrics.summarize(*onnx_probs(small, TRASHNET, test))
     q_real = metrics.summarize(*onnx_probs(small, REALWASTE, real))
 
@@ -123,8 +121,8 @@ def main() -> None:
         "shipped": {
             "trashnet_test": metrics.summarize(y_test, p_test),
             "realwaste": metrics.summarize(y_real, p_real),
-            "browser_int8_trashnet_test": q_test,
-            "browser_int8_realwaste": q_real,
+            "browser_trashnet_test": q_test,
+            "browser_realwaste": q_real,
             "browser_model_mb": round(small.stat().st_size / 1e6, 1),
         },
         "near_duplicates": runs[SHIPPED]["near_duplicate_groups"],

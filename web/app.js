@@ -165,7 +165,7 @@ async function start() {
     showFacts();
     ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";
     ort.env.wasm.numThreads = 1; // GitHub Pages can't send the headers threads need
-    session = await ort.InferenceSession.create("model/waste-int8.onnx");
+    session = await ort.InferenceSession.create("model/waste.onnx");
     listen();
     $("status").textContent = "Ready. Choose a photo or an example.";
     const first = $("examples").querySelector("button");

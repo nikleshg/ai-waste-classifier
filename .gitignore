@@ -5,5 +5,4 @@ __pycache__/
 data/
 runs/
 *.pth
-web/model/*.prep.onnx
 *.egg-info/

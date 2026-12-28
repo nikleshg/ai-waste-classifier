@@ -89,6 +89,7 @@ input[type="range"] { width: 150px; accent-color: var(--ink); }
 .pct { font-size: 0.9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .hint { margin: auto 16px 16px; color: var(--muted); font-size: 0.9rem; }
 
+.caption { margin: 8px 0 0; color: var(--muted); font-size: 0.85rem; }
 .facts { margin-top: 20px; padding: 28px; }
 .facts h2 { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 18px; }
 .facts dl { margin: 0 0 18px; display: grid; gap: 14px; }

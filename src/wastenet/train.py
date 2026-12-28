@@ -155,9 +155,7 @@ def main() -> None:
 
         y_val, p_val = predict(model, val, device)
         acc = float((p_val.argmax(1) == y_val).mean())
-        history.append(
-            {"epoch": epoch + 1, "train_loss": total / len(train_set), "val_acc": acc}
-        )
+        history.append({"epoch": epoch + 1, "train_loss": total / len(train_set), "val_acc": acc})
         print(
             f"[{name}] epoch {epoch + 1}: loss {history[-1]['train_loss']:.3f} val {acc:.4f}",
             flush=True,

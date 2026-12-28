@@ -125,11 +125,11 @@ function markExample(chosen) {
 }
 
 function addExamples() {
-  for (const { file, label } of meta.examples) {
+  for (const { file, label, source } of meta.examples) {
     const item = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
-    const img = Object.assign(new Image(), { src: `examples/${file}`, alt: `Example: ${label}`, loading: "lazy" });
+    const img = Object.assign(new Image(), { src: `examples/${file}`, alt: `Example: ${label}${source === "RealWaste" ? ", landfill photo" : ""}`, loading: "lazy" });
     button.append(img);
     button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", async () => {
@@ -144,8 +144,8 @@ function addExamples() {
 function showFacts() {
   const m = meta.metrics;
   const rows = [
-    [`Photos like the ones it learned from (TrashNet, ${m.testN})`, m.testAccuracy],
-    [`Real landfill photos (RealWaste, ${m.realN})`, m.realAccuracy],
+    [`Clean single objects (TrashNet test, ${m.testN})`, m.testAccuracy],
+    [`Landfill photos (RealWaste test, ${m.realN})`, m.realAccuracy],
   ];
   $("facts").replaceChildren(
     ...rows.map(([term, value]) => {

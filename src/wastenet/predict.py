@@ -1,6 +1,6 @@
 """Classify one image and save its Grad-CAM overlay.
 
-python -m wastenet.predict photo.jpg --checkpoint runs/grouped-seed0/model.pth --heatmap out.png
+python -m wastenet.predict photo.jpg --heatmap out.png
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def overlay(image: Image.Image, cam: np.ndarray, strength: float = 0.55) -> Imag
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("image", type=Path)
-    ap.add_argument("--checkpoint", type=Path, default=Path("runs/grouped-seed0/model.pth"))
+    ap.add_argument("--checkpoint", type=Path, default=Path("runs/mixed-grouped-seed0/model.pth"))
     ap.add_argument("--heatmap", type=Path, help="write the Grad-CAM overlay here")
     args = ap.parse_args()
 

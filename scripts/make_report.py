@@ -20,11 +20,13 @@ from wastenet import CLASSES, data, export, metrics
 from wastenet.gradcam import grad_cam
 from wastenet.model import load_checkpoint, pick_device
 from wastenet.predict import overlay
-from wastenet.train import predict
+from wastenet.train import embed, predict, realwaste_split
 
 TRASHNET = Path("data/trashnet/images")
 REALWASTE = Path("data/realwaste/realwaste-main/RealWaste")
-SHIPPED = "grouped-seed0"  # fixed in advance, not the best-scoring seed
+SHIPPED = "mixed-grouped-seed0"  # fixed in advance, not the best-scoring seed
+BEFORE = "grouped-seed0"  # the same seed and TrashNet split, without RealWaste in training
+LOOKALIKE = 0.85  # ImageNet-feature similarity above which a training photo counts as close
 
 
 def onnx_probs(path: Path, root: Path, items) -> tuple[np.ndarray, np.ndarray]:
@@ -72,13 +74,23 @@ def main() -> None:
 
     items = data.list_images(TRASHNET)
     index = {p: i for i, (p, _) in enumerate(items)}
-    split = json.loads(Path(f"splits/{SHIPPED}.json").read_text())
+    split = json.loads(Path(f"splits/{BEFORE}.json").read_text())
     test = [items[index[p]] for p in split["test"]]
-    real = data.list_images(REALWASTE, data.REALWASTE_MAP)
+    real_parts = realwaste_split(REALWASTE, device)
+    real = real_parts["test"]
 
-    def torch_eval(root, subset):
+    def torch_eval(root, subset, net=model):
         loader = DataLoader(data.ImageList(root, subset, data.eval_transform()), batch_size=64)
-        return predict(model, loader, device)
+        return predict(net, loader, device)
+
+    # Every seed, before and after, on the same held-out RealWaste photos.
+    real_by_run = {}
+    for prefix in ("grouped", "mixed-grouped"):
+        for seed in range(3):
+            name = f"{prefix}-seed{seed}"
+            net = load_checkpoint(Path("runs") / name / "model.pth", device)
+            result = metrics.summarize(*torch_eval(REALWASTE, real, net))
+            real_by_run[name] = result
 
     y_test, p_test = torch_eval(TRASHNET, test)
     y_real, p_real = torch_eval(REALWASTE, real)
@@ -89,21 +101,33 @@ def main() -> None:
     small.parent.mkdir(parents=True, exist_ok=True)
     export.export_onnx(cpu_model, full)
     export.compress_weights(full, small)
+    old_full = Path("runs") / BEFORE / "model.onnx"
+    old_small = Path("runs") / BEFORE / "model-browser.onnx"
+    export.export_onnx(load_checkpoint(Path("runs") / BEFORE / "model.pth"), old_full)
+    export.compress_weights(old_full, old_small)
     rng = np.random.default_rng(0)
     q_test = metrics.summarize(*onnx_probs(small, TRASHNET, test))
     q_real = metrics.summarize(*onnx_probs(small, REALWASTE, real))
+    before = {
+        "trashnet_test": runs[BEFORE]["test"],
+        "realwaste_test": real_by_run[BEFORE],
+        "browser_trashnet_test": metrics.summarize(*onnx_probs(old_small, TRASHNET, test)),
+        "browser_realwaste_test": metrics.summarize(*onnx_probs(old_small, REALWASTE, real)),
+    }
 
-    def spread(prefix):
-        acc = [
-            r["test"]["accuracy"]
-            for n, r in runs.items()
-            if n.startswith(prefix) and not n.endswith("headonly")
-        ]
-        f1 = [
-            r["test"]["macro_f1"]
-            for n, r in runs.items()
-            if n.startswith(prefix) and not n.endswith("headonly")
-        ]
+    # Could repeat shots still be leaking? Score only test photos with no close training photo.
+    def features(subset):
+        return torch.nn.functional.normalize(embed(REALWASTE, subset, device), dim=1)
+
+    nearest = (features(real) @ features(real_parts["train"]).T).max(1).values.numpy()
+    apart = nearest < LOOKALIKE
+    correct = p_real.argmax(1) == y_real
+
+    def spread(prefix, results=None):
+        names = [n for n in sorted(runs) if n.startswith(prefix) and not n.endswith("headonly")]
+        chosen = [results[n] if results else runs[n]["test"] for n in names]
+        acc = [r["accuracy"] for r in chosen]
+        f1 = [r["macro_f1"] for r in chosen]
         return {
             "seeds": len(acc),
             "accuracy_mean": float(np.mean(acc)),
@@ -117,12 +141,24 @@ def main() -> None:
         "grouped_split": spread("grouped"),
         "random_split": spread("random"),
         "head_only_baseline": runs["grouped-seed0-headonly"]["test"]["accuracy"],
+        "mixed_split": spread("mixed"),
+        "realwaste_test_by_seed": {
+            "trashnet_only": spread("grouped", real_by_run),
+            "with_realwaste": spread("mixed", real_by_run),
+        },
+        "realwaste_split": {k: len(v) for k, v in real_parts.items()},
+        "realwaste_without_lookalikes": {
+            "similarity_below": LOOKALIKE,
+            "n": int(apart.sum()),
+            "accuracy": float(correct[apart].mean()),
+        },
+        "before": before,
         "shipped_run": SHIPPED,
         "shipped": {
             "trashnet_test": metrics.summarize(y_test, p_test),
-            "realwaste": metrics.summarize(y_real, p_real),
+            "realwaste_test": metrics.summarize(y_real, p_real),
             "browser_trashnet_test": q_test,
-            "browser_realwaste": q_real,
+            "browser_realwaste_test": q_real,
             "browser_model_mb": round(small.stat().st_size / 1e6, 1),
         },
         "near_duplicates": runs[SHIPPED]["near_duplicate_groups"],
@@ -140,9 +176,14 @@ def main() -> None:
         "TrashNet held-out test",
     )
     plot_confusion(
-        summary["shipped"]["realwaste"]["confusion"],
+        summary["shipped"]["realwaste_test"]["confusion"],
         reports / "confusion-realwaste.png",
-        "RealWaste (never trained on)",
+        "RealWaste held-out test, after",
+    )
+    plot_confusion(
+        before["realwaste_test"]["confusion"],
+        reports / "confusion-realwaste-before.png",
+        "RealWaste held-out test, before (TrashNet only)",
     )
 
     # Grad-CAM sheet: the first correct test image of each class, then the first mistakes.
@@ -181,7 +222,15 @@ def main() -> None:
         for n, i in enumerate(rng.permutation(np.flatnonzero(y_test == c))[:2]):
             file = f"{name}-{n + 1}.jpg"
             shutil.copy(TRASHNET / test[i][0], web / "examples" / file)
-            examples.append({"file": file, "label": name})
+            examples.append({"file": file, "label": name, "source": "TrashNet"})
+    # One landfill photo per material from the held-out RealWaste test, also chosen blind.
+    real_labels = np.array([label for _, label in real])
+    for c, name in enumerate(CLASSES):
+        i = rng.permutation(np.flatnonzero(real_labels == c))[0]
+        file = f"landfill-{name}.jpg"
+        with Image.open(REALWASTE / real[i][0]) as image:
+            image.convert("RGB").save(web / "examples" / file, quality=85)
+        examples.append({"file": file, "label": name, "source": "RealWaste"})
     (web / "model" / "meta.json").write_text(
         json.dumps(
             {

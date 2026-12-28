@@ -55,9 +55,7 @@ def group_near_duplicates(embeddings: torch.Tensor, threshold: float) -> list[in
     return [find(i) for i in range(len(normed))]
 
 
-def group_by_shot_block(
-    items: list[tuple[str, int]], groups: list[int], block: int
-) -> list[int]:
+def group_by_shot_block(items: list[tuple[str, int]], groups: list[int], block: int) -> list[int]:
     """Merge `groups` with runs of `block` consecutively numbered photos of the same class.
 
     RealWaste numbers its photos in capture order and often shoots one object several times in

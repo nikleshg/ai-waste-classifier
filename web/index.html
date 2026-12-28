@@ -28,7 +28,8 @@
         <label class="button">Use camera<input type="file" id="camera" accept="image/*" capture="environment"></label>
         <label class="slider">Heatmap <input type="range" id="heat" min="0" max="80" value="55"><span class="ramp" aria-hidden="true">ignored<i></i>relied on</span></label>
       </div>
-      <ul class="examples" id="examples" aria-label="Example photos from the held-out test set"></ul>
+      <ul class="examples" id="examples" aria-label="Example photos from the held-out test sets"></ul>
+      <p class="caption">All unseen in training. The bottom row was photographed at a landfill.</p>
     </section>
 
     <section class="result" id="result" aria-live="polite">
@@ -46,8 +47,8 @@
   <section class="facts">
     <h2>How far to trust it</h2>
     <dl id="facts"></dl>
-    <p>It learned from TrashNet: single objects on a plain light background. On cluttered or dirty items it is wrong more often than right, and it has no way to say "none of these". Don't use it to make real sorting decisions.</p>
-    <p><a href="https://github.com/nikleshg/ai-waste-classifier">Code and method on GitHub</a> · Example photos from <a href="https://github.com/garythung/trashnet">TrashNet</a> (MIT)</p>
+    <p>It learned from TrashNet (single objects on a plain background) and part of RealWaste (dirty, crushed items from one landfill). Expect worse on photos unlike either, such as cluttered scenes or several items at once, and it has no way to say "none of these". Don't use it to make real sorting decisions.</p>
+    <p><a href="https://github.com/nikleshg/ai-waste-classifier">Code and method on GitHub</a> · Example photos from <a href="https://github.com/garythung/trashnet">TrashNet</a> (MIT) and <a href="https://archive.ics.uci.edu/dataset/908/realwaste">RealWaste</a> (CC BY 4.0)</p>
   </section>
 
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/ort.wasm.min.js"></script>

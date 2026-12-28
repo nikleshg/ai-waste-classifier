@@ -11,58 +11,100 @@
   "examples": [
     {
       "file": "cardboard-1.jpg",
-      "label": "cardboard"
+      "label": "cardboard",
+      "source": "TrashNet"
     },
     {
       "file": "cardboard-2.jpg",
-      "label": "cardboard"
+      "label": "cardboard",
+      "source": "TrashNet"
     },
     {
       "file": "glass-1.jpg",
-      "label": "glass"
+      "label": "glass",
+      "source": "TrashNet"
     },
     {
       "file": "glass-2.jpg",
-      "label": "glass"
+      "label": "glass",
+      "source": "TrashNet"
     },
     {
       "file": "metal-1.jpg",
-      "label": "metal"
+      "label": "metal",
+      "source": "TrashNet"
     },
     {
       "file": "metal-2.jpg",
-      "label": "metal"
+      "label": "metal",
+      "source": "TrashNet"
     },
     {
       "file": "paper-1.jpg",
-      "label": "paper"
+      "label": "paper",
+      "source": "TrashNet"
     },
     {
       "file": "paper-2.jpg",
-      "label": "paper"
+      "label": "paper",
+      "source": "TrashNet"
     },
     {
       "file": "plastic-1.jpg",
-      "label": "plastic"
+      "label": "plastic",
+      "source": "TrashNet"
     },
     {
       "file": "plastic-2.jpg",
-      "label": "plastic"
+      "label": "plastic",
+      "source": "TrashNet"
     },
     {
       "file": "trash-1.jpg",
-      "label": "trash"
+      "label": "trash",
+      "source": "TrashNet"
     },
     {
       "file": "trash-2.jpg",
-      "label": "trash"
+      "label": "trash",
+      "source": "TrashNet"
+    },
+    {
+      "file": "landfill-cardboard.jpg",
+      "label": "cardboard",
+      "source": "RealWaste"
+    },
+    {
+      "file": "landfill-glass.jpg",
+      "label": "glass",
+      "source": "RealWaste"
+    },
+    {
+      "file": "landfill-metal.jpg",
+      "label": "metal",
+      "source": "RealWaste"
+    },
+    {
+      "file": "landfill-paper.jpg",
+      "label": "paper",
+      "source": "RealWaste"
+    },
+    {
+      "file": "landfill-plastic.jpg",
+      "label": "plastic",
+      "source": "RealWaste"
+    },
+    {
+      "file": "landfill-trash.jpg",
+      "label": "trash",
+      "source": "RealWaste"
     }
   ],
   "metrics": {
-    "testAccuracy": 0.9472295514511874,
+    "testAccuracy": 0.9313984168865436,
     "testN": 379,
-    "realAccuracy": 0.4086980763869529,
-    "realN": 3587,
+    "realAccuracy": 0.8612903225806452,
+    "realN": 1240,
     "modelMb": 23.8
   }
 }

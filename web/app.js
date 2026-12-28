@@ -60,16 +60,25 @@ function showResult(probs, millis) {
   $("verdict").hidden = false;
   $("note").textContent = "Low confidence. Try one object on a plain background.";
   $("note").hidden = !unsure;
-  $("status").textContent = `Classified on your device in ${Math.round(millis)} ms`;
+  $("status").textContent = `Classified on your device in ${Math.round(millis)} ms · ${(probs[top] * 100).toFixed(1)}% confident`;
+  $("result").querySelector(".verdict").dataset.m = meta.classes[top];
   $("hint").hidden = false;
+  $("strip").replaceChildren(
+    ...meta.classes.map((name, i) => {
+      const part = document.createElement("i");
+      part.dataset.m = name;
+      part.style.flex = `${probs[i]} 1 0`;
+      return part;
+    }),
+  );
   $("bars").replaceChildren(
     ...order.map((i) => {
       const item = document.createElement("li");
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.index = i;
-      const pct = (probs[i] * 100).toFixed(1);
-      button.innerHTML = `<span>${meta.classes[i]}</span><span class="track"><span class="fill" style="width:${pct}%"></span></span><span class="pct">${pct}%</span>`;
+      button.dataset.m = meta.classes[i];
+      button.innerHTML = `<span class="chip"></span><span class="name">${meta.classes[i]}</span><span class="pct">${(probs[i] * 100).toFixed(1)}%</span>`;
       button.addEventListener("click", () => select(i));
       item.append(button);
       return item;
@@ -109,6 +118,12 @@ async function classify(source) {
   }
 }
 
+function markExample(chosen) {
+  for (const button of $("examples").querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button === chosen));
+  }
+}
+
 function addExamples() {
   for (const { file, label } of meta.examples) {
     const item = document.createElement("li");
@@ -116,7 +131,11 @@ function addExamples() {
     button.type = "button";
     const img = Object.assign(new Image(), { src: `examples/${file}`, alt: `Example: ${label}`, loading: "lazy" });
     button.append(img);
-    button.addEventListener("click", async () => classify(await (await fetch(img.src)).blob()));
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", async () => {
+      markExample(button);
+      classify(await (await fetch(img.src)).blob());
+    });
     item.append(button);
     $("examples").append(item);
   }
@@ -125,15 +144,15 @@ function addExamples() {
 function showFacts() {
   const m = meta.metrics;
   const rows = [
-    [`Test accuracy, TrashNet (${m.testN} photos)`, `${(m.testAccuracy * 100).toFixed(1)}%`],
-    [`Real landfill photos, RealWaste (${m.realN})`, `${(m.realAccuracy * 100).toFixed(1)}%`],
-    ["Model download", `${m.modelMb} MB`],
+    [`Photos like the ones it learned from (TrashNet, ${m.testN})`, m.testAccuracy],
+    [`Real landfill photos (RealWaste, ${m.realN})`, m.realAccuracy],
   ];
   $("facts").replaceChildren(
     ...rows.map(([term, value]) => {
       const group = document.createElement("div");
-      group.append(Object.assign(document.createElement("dt"), { textContent: term }));
-      group.append(Object.assign(document.createElement("dd"), { textContent: value }));
+      const pct = (value * 100).toFixed(1);
+      group.innerHTML = `<dt></dt><dd><span class="meter"><i style="width:${pct}%"></i></span><b>${pct}%</b></dd>`;
+      group.querySelector("dt").textContent = term;
       return group;
     }),
   );
@@ -141,7 +160,7 @@ function showFacts() {
 
 function listen() {
   for (const id of ["file", "camera"]) {
-    $(id).addEventListener("change", (e) => e.target.files[0] && classify(e.target.files[0]));
+    $(id).addEventListener("change", (e) => e.target.files[0] && (markExample(null), classify(e.target.files[0])));
   }
   $("heat").addEventListener("input", draw);
   const viewer = $("viewer");

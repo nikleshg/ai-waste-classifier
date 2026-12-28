@@ -5,13 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sortline — waste classifier with Grad-CAM</title>
   <meta name="description" content="A ResNet50 waste classifier that runs entirely in your browser and shows where it looked.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%231f5c42'/></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='8' height='8' fill='%230c7a5f'/><rect x='8' width='8' height='8' fill='%23f2c200'/><rect y='8' width='8' height='8' fill='%232457d6'/><rect x='8' y='8' width='8' height='8' fill='%239a6021'/></svg>">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
-    <h1>Sortline</h1>
-    <p>Drop in a photo of a piece of waste. A fine-tuned ResNet50 sorts it into one of six materials and shows the part of the picture it relied on. The photo never leaves your device.</p>
+    <div class="brand">
+      <span class="swatches" aria-hidden="true"><i data-m="cardboard"></i><i data-m="glass"></i><i data-m="metal"></i><i data-m="paper"></i><i data-m="plastic"></i><i data-m="trash"></i></span>
+      <h1>Sortline</h1>
+    </div>
+    <p>Which bin does it belong in? A fine-tuned ResNet50 reads your photo, names one of six materials and shows where it looked. The photo never leaves your device.</p>
   </header>
 
   <main>
@@ -23,24 +26,27 @@
       <div class="controls">
         <label class="button primary">Choose photo<input type="file" id="file" accept="image/*"></label>
         <label class="button">Use camera<input type="file" id="camera" accept="image/*" capture="environment"></label>
-        <label class="slider">Heatmap <input type="range" id="heat" min="0" max="80" value="55"></label>
+        <label class="slider">Heatmap <input type="range" id="heat" min="0" max="80" value="55"><span class="ramp" aria-hidden="true">ignored<i></i>relied on</span></label>
       </div>
       <ul class="examples" id="examples" aria-label="Example photos from the held-out test set"></ul>
     </section>
 
-    <section class="result" aria-live="polite">
-      <p class="status" id="status">Loading the model…</p>
-      <h2 id="verdict" hidden></h2>
-      <p id="note" class="note" hidden></p>
+    <section class="result" id="result" aria-live="polite">
+      <div class="verdict">
+        <p class="status" id="status">Loading the model…</p>
+        <h2 id="verdict" hidden></h2>
+        <p id="note" class="note" hidden></p>
+      </div>
+      <div class="strip" id="strip" aria-hidden="true"></div>
       <ol class="bars" id="bars"></ol>
-      <p class="hint" id="hint" hidden>Select a material to see its heatmap.</p>
+      <p class="hint" id="hint" hidden>Pick a material to see what pointed to it.</p>
     </section>
   </main>
 
   <section class="facts">
-    <h2>What has been measured</h2>
+    <h2>How far to trust it</h2>
     <dl id="facts"></dl>
-    <p>The model learned from TrashNet: single objects on a plain light background. It does much worse on cluttered or dirty items, as the second figure shows, and it has no way to say "none of these". Don't use it to make real sorting decisions.</p>
+    <p>It learned from TrashNet: single objects on a plain light background. On cluttered or dirty items it is wrong more often than right, and it has no way to say "none of these". Don't use it to make real sorting decisions.</p>
     <p><a href="https://github.com/nikleshg/ai-waste-classifier">Code and method on GitHub</a> · Example photos from <a href="https://github.com/garythung/trashnet">TrashNet</a> (MIT)</p>
   </section>
 
